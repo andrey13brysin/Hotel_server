@@ -105,10 +105,14 @@ impl UserModel {
         }
     }
 
-    /// Удалить пользователя
+    /// Удалить пользователя (нельзя удалить администратора)
     pub fn delete_user(&self, id: i64) -> Result<(), String> {
         let mut users = self.users.lock().unwrap();
-        if users.remove(&id).is_some() {
+        if let Some(user) = users.get(&id) {
+            if user.role == "admin" {
+                return Err("Нельзя удалить администратора".to_string());
+            }
+            users.remove(&id);
             Ok(())
         } else {
             Err("Пользователь не найден".to_string())

@@ -32,3 +32,29 @@ pub struct CreateBookingRequest {
     pub check_in: String,  // "2026-04-15"
     pub check_out: String, // "2026-04-20"
 }
+
+/// Запрос для обновления бронирования
+#[derive(Serialize, Deserialize)]
+pub struct UpdateBookingRequest {
+    pub check_in: String,
+    pub check_out: String,
+    pub status: String,
+}
+
+/// Запрос для создания номера
+#[derive(Serialize, Deserialize)]
+pub struct CreateRoomRequest {
+    pub title: String,
+    pub description: String,
+    pub price_per_night: u32,
+    pub capacity: u32,
+}
+
+/// Запрос для обновления номера
+#[derive(Serialize, Deserialize)]
+pub struct UpdateRoomRequest {
+    pub title: String,
+    pub description: String,
+    pub price_per_night: u32,
+    pub capacity: u32,
+}

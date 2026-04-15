@@ -38,16 +38,20 @@ pub fn init_routes(user_model: Arc<UserModel>) -> Router {
         
         // ============ ROOMS ROUTES ============
         .route("/api/rooms", get(room_controller::get_all_rooms))
+        .route("/api/rooms", post(room_controller::create_room))
         .route("/api/rooms/:id", get(room_controller::get_room))
+        .route("/api/rooms/:id", put(room_controller::update_room))
+        .route("/api/rooms/:id", delete(room_controller::delete_room))
         .route("/api/rooms/:id/availability", get(booking_controller::check_availability))
-        
+
         // ============ BOOKINGS ROUTES ============
         // ⚠️ ВАЖНО: Более специфичные маршруты должны идти РАНЬШЕ
         .route("/api/bookings/:id/cancel", put(booking_controller::cancel_booking))
-        
+
         .route("/api/bookings", get(booking_controller::get_bookings))
         .route("/api/bookings", post(booking_controller::create_booking))
         .route("/api/bookings/:id", get(booking_controller::get_booking))
+        .route("/api/bookings/:id", put(booking_controller::update_booking))
         .route("/api/bookings/:id", delete(booking_controller::delete_booking))
         
         .with_state(app_state)

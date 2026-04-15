@@ -1,17 +1,16 @@
-use crate::dto::Room;
+use crate::dto::{Room, CreateRoomRequest, UpdateRoomRequest};
+use std::sync::{Arc, Mutex};
 
 /// Service слой для работы с комнатами
 #[derive(Clone)]
-pub struct RoomService;
+pub struct RoomService {
+    rooms: Arc<Mutex<Vec<Room>>>,
+    last_id: Arc<Mutex<i64>>,
+}
 
 impl RoomService {
     pub fn new() -> Self {
-        RoomService
-    }
-
-    /// Получить все комнаты
-    pub fn get_all_rooms(&self) -> Vec<Room> {
-        vec![
+        let rooms = vec![
             Room {
                 id: 1,
                 title: "Люкс".to_string(),
@@ -47,27 +46,65 @@ impl RoomService {
                 price_per_night: 300,
                 capacity: 6,
             },
-        ]
+        ];
+
+        RoomService {
+            rooms: Arc::new(Mutex::new(rooms)),
+            last_id: Arc::new(Mutex::new(5)),
+        }
+    }
+
+    /// Получить все комнаты
+    pub fn get_all_rooms(&self) -> Vec<Room> {
+        self.rooms.lock().unwrap().clone()
     }
 
     /// Получить комнату по ID
     pub fn get_room_by_id(&self, id: i64) -> Option<Room> {
-        self.get_all_rooms().into_iter().find(|r| r.id == id)
+        self.rooms.lock().unwrap().iter().find(|r| r.id == id).cloned()
     }
 
-    /// Получить комнаты по вместимости
-    pub fn get_rooms_by_capacity(&self, min_capacity: u32) -> Vec<Room> {
-        self.get_all_rooms()
-            .into_iter()
-            .filter(|r| r.capacity >= min_capacity)
-            .collect()
+    /// Создать новый номер
+    pub fn create_room(&self, req: CreateRoomRequest) -> Room {
+        let mut last_id = self.last_id.lock().unwrap();
+        *last_id += 1;
+        let id = *last_id;
+
+        let room = Room {
+            id,
+            title: req.title,
+            description: req.description,
+            price_per_night: req.price_per_night,
+            capacity: req.capacity,
+        };
+
+        self.rooms.lock().unwrap().push(room.clone());
+        room
     }
 
-    /// Получить комнаты по цене
-    pub fn get_rooms_by_price_range(&self, min_price: u32, max_price: u32) -> Vec<Room> {
-        self.get_all_rooms()
-            .into_iter()
-            .filter(|r| r.price_per_night >= min_price && r.price_per_night <= max_price)
-            .collect()
+    /// Обновить номер
+    pub fn update_room(&self, id: i64, req: UpdateRoomRequest) -> Result<Room, String> {
+        let mut rooms = self.rooms.lock().unwrap();
+        if let Some(room) = rooms.iter_mut().find(|r| r.id == id) {
+            room.title = req.title;
+            room.description = req.description;
+            room.price_per_night = req.price_per_night;
+            room.capacity = req.capacity;
+            Ok(room.clone())
+        } else {
+            Err("Номер не найден".to_string())
+        }
+    }
+
+    /// Удалить номер
+    pub fn delete_room(&self, id: i64) -> Result<(), String> {
+        let mut rooms = self.rooms.lock().unwrap();
+        let len_before = rooms.len();
+        rooms.retain(|r| r.id != id);
+        if rooms.len() < len_before {
+            Ok(())
+        } else {
+            Err("Номер не найден".to_string())
+        }
     }
 }

@@ -1,4 +1,4 @@
-use crate::dto::{Booking, CreateBookingRequest, AvailabilityResponse};
+use crate::dto::{Booking, CreateBookingRequest, UpdateBookingRequest, AvailabilityResponse};
 use std::sync::{Arc, Mutex};
 use std::collections::HashMap;
 
@@ -81,6 +81,22 @@ impl BookingService {
         bookings.insert(id, booking.clone());
 
         Ok(booking)
+    }
+
+    /// Обновить бронирование
+    pub fn update_booking(&self, id: i64, req: UpdateBookingRequest) -> Result<Booking, String> {
+        if req.check_in >= req.check_out {
+            return Err("check_out должен быть позже check_in".to_string());
+        }
+        let mut bookings = self.bookings.lock().unwrap();
+        if let Some(booking) = bookings.get_mut(&id) {
+            booking.check_in = req.check_in;
+            booking.check_out = req.check_out;
+            booking.status = req.status;
+            Ok(booking.clone())
+        } else {
+            Err("Бронирование не найдено".to_string())
+        }
     }
 
     /// Отменить бронирование

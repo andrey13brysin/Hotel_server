@@ -6,7 +6,7 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::json;
-use crate::dto::{CreateBookingRequest, ErrorResponse};
+use crate::dto::{CreateBookingRequest, UpdateBookingRequest, ErrorResponse};
 use crate::routes::AppState;
 
 #[derive(Deserialize)]
@@ -76,6 +76,21 @@ pub async fn create_booking(
     // Создаём бронирование
     match state.booking_service.create_booking(req, room.price_per_night) {
         Ok(booking) => (StatusCode::CREATED, Json(booking)).into_response(),
+        Err(error) => (
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse { error }),
+        ).into_response(),
+    }
+}
+
+/// Обновить бронирование
+pub async fn update_booking(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(req): Json<UpdateBookingRequest>,
+) -> impl IntoResponse {
+    match state.booking_service.update_booking(id, req) {
+        Ok(booking) => (StatusCode::OK, Json(booking)).into_response(),
         Err(error) => (
             StatusCode::BAD_REQUEST,
             Json(ErrorResponse { error }),

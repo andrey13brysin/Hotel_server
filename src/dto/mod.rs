@@ -4,7 +4,7 @@ pub mod res;
 use serde::{Deserialize, Serialize};
 
 // Переэкспортируем структуры для упрощения импортов
-pub use req::{LoginRequest, RegisterRequest, UpdateUserRequest, CreateBookingRequest};
+pub use req::{LoginRequest, RegisterRequest, UpdateUserRequest, CreateBookingRequest, UpdateBookingRequest, CreateRoomRequest, UpdateRoomRequest};
 pub use res::{LoginResponse, ErrorResponse};
 
 /// Model структуры для БД - User
