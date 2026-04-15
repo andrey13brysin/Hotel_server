@@ -1,143 +1,122 @@
 use crate::dto::User;
-use std::sync::{Arc, Mutex};
-use std::collections::HashMap;
+use sqlx::PgPool;
 
+/// Модель пользователя — работает напрямую с PostgreSQL
+#[derive(Clone)]
 pub struct UserModel {
-    users: Arc<Mutex<HashMap<i64, User>>>,
-    last_id: Arc<Mutex<i64>>,
+    pool: PgPool,
 }
 
 impl UserModel {
-    /// Создать новый инстанс UserModel
-    pub fn new() -> Self {
-        let mut users = HashMap::new();
-        
-        // Добавляем АДМИНИСТРАТОРА
-        users.insert(1, User {
-            id: 1,
-            first_name: "Admin".to_string(),
-            last_name: "User".to_string(),
-            email: "admin@example.com".to_string(),
-            password: "admin123".to_string(),
-            role: "admin".to_string(),
-        });
-        
-        // Добавляем обычного пользователя
-        users.insert(2, User {
-            id: 2,
-            first_name: "John".to_string(),
-            last_name: "Doe".to_string(),
-            email: "john@example.com".to_string(),
-            password: "password123".to_string(),
-            role: "user".to_string(),
-        });
-        
-        users.insert(3, User {
-            id: 3,
-            first_name: "Jane".to_string(),
-            last_name: "Smith".to_string(),
-            email: "jane@example.com".to_string(),
-            password: "password456".to_string(),
-            role: "user".to_string(),
-        });
-
-        UserModel {
-            users: Arc::new(Mutex::new(users)),
-            last_id: Arc::new(Mutex::new(3)),
-        }
+    pub fn new(pool: PgPool) -> Self {
+        UserModel { pool }
     }
 
     /// Получить всех пользователей
-    pub fn get_all_users(&self) -> Vec<User> {
-        let users = self.users.lock().unwrap();
-        users.values().cloned().collect()
+    pub async fn get_all_users(&self) -> Vec<User> {
+        sqlx::query_as::<_, User>(
+            "SELECT id, first_name, last_name, email, password, role FROM users ORDER BY id",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .unwrap_or_default()
     }
 
     /// Получить пользователя по ID
-    pub fn get_user_by_id(&self, id: i64) -> Option<User> {
-        let users = self.users.lock().unwrap();
-        users.get(&id).cloned()
+    pub async fn get_user_by_id(&self, id: i64) -> Option<User> {
+        sqlx::query_as::<_, User>(
+            "SELECT id, first_name, last_name, email, password, role FROM users WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .unwrap_or(None)
     }
 
     /// Получить пользователя по email
-    pub fn get_user_by_email(&self, email: &str) -> Option<User> {
-        let users = self.users.lock().unwrap();
-        users.values().find(|u| u.email == email).cloned()
+    pub async fn get_user_by_email(&self, email: &str) -> Option<User> {
+        sqlx::query_as::<_, User>(
+            "SELECT id, first_name, last_name, email, password, role FROM users WHERE email = $1",
+        )
+        .bind(email)
+        .fetch_optional(&self.pool)
+        .await
+        .unwrap_or(None)
     }
 
     /// Создать нового пользователя
-    pub fn create_user(&self, first_name: String, last_name: String, email: String, password: String) -> Result<User, String> {
-        // Проверяем что email уникален
-        if self.get_user_by_email(&email).is_some() {
+    pub async fn create_user(
+        &self,
+        first_name: String,
+        last_name: String,
+        email: String,
+        password: String,
+    ) -> Result<User, String> {
+        if self.get_user_by_email(&email).await.is_some() {
             return Err("Email уже существует".to_string());
         }
 
-        let mut last_id = self.last_id.lock().unwrap();
-        *last_id += 1;
-        let id = *last_id;
-
-        let user = User {
-            id,
-            first_name,
-            last_name,
-            email,
-            password,
-            role: "user".to_string(),  // Новые пользователи всегда имеют роль "user"
-        };
-
-        let mut users = self.users.lock().unwrap();
-        users.insert(id, user.clone());
-
-        Ok(user)
+        sqlx::query_as::<_, User>(
+            "INSERT INTO users (first_name, last_name, email, password, role)
+             VALUES ($1, $2, $3, $4, 'user')
+             RETURNING id, first_name, last_name, email, password, role",
+        )
+        .bind(first_name)
+        .bind(last_name)
+        .bind(email)
+        .bind(password)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(|e| e.to_string())
     }
 
     /// Обновить пользователя
-    pub fn update_user(&self, id: i64, first_name: String, last_name: String, email: String) -> Result<User, String> {
-        let mut users = self.users.lock().unwrap();
-        
-        if let Some(user) = users.get_mut(&id) {
-            user.first_name = first_name;
-            user.last_name = last_name;
-            user.email = email;
-            Ok(user.clone())
-        } else {
-            Err("Пользователь не найден".to_string())
-        }
+    pub async fn update_user(
+        &self,
+        id: i64,
+        first_name: String,
+        last_name: String,
+        email: String,
+    ) -> Result<User, String> {
+        sqlx::query_as::<_, User>(
+            "UPDATE users SET first_name = $1, last_name = $2, email = $3
+             WHERE id = $4
+             RETURNING id, first_name, last_name, email, password, role",
+        )
+        .bind(first_name)
+        .bind(last_name)
+        .bind(email)
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "Пользователь не найден".to_string())
     }
 
     /// Удалить пользователя (нельзя удалить администратора)
-    pub fn delete_user(&self, id: i64) -> Result<(), String> {
-        let mut users = self.users.lock().unwrap();
-        if let Some(user) = users.get(&id) {
-            if user.role == "admin" {
-                return Err("Нельзя удалить администратора".to_string());
+    pub async fn delete_user(&self, id: i64) -> Result<(), String> {
+        match self.get_user_by_id(id).await {
+            Some(user) if user.role == "admin" => {
+                return Err("Нельзя удалить администратора".to_string())
             }
-            users.remove(&id);
-            Ok(())
-        } else {
-            Err("Пользователь не найден".to_string())
+            None => return Err("Пользователь не найден".to_string()),
+            _ => {}
         }
+
+        sqlx::query("DELETE FROM users WHERE id = $1")
+            .bind(id)
+            .execute(&self.pool)
+            .await
+            .map(|_| ())
+            .map_err(|e| e.to_string())
     }
 
     /// Проверить пароль пользователя
-    pub fn verify_password(&self, email: &str, password: &str) -> Result<User, String> {
-        if let Some(user) = self.get_user_by_email(email) {
-            if user.password == password {
-                Ok(user)
-            } else {
-                Err("Неверный пароль".to_string())
-            }
-        } else {
-            Err("Пользователь не найден".to_string())
-        }
-    }
-}
-
-impl Clone for UserModel {
-    fn clone(&self) -> Self {
-        UserModel {
-            users: Arc::clone(&self.users),
-            last_id: Arc::clone(&self.last_id),
+    pub async fn verify_password(&self, email: &str, password: &str) -> Result<User, String> {
+        match self.get_user_by_email(email).await {
+            Some(user) if user.password == password => Ok(user),
+            Some(_) => Err("Неверный пароль".to_string()),
+            None => Err("Пользователь не найден".to_string()),
         }
     }
 }
