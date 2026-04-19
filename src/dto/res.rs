@@ -8,6 +8,8 @@ pub struct LoginResponse {
     pub last_name: String,
     pub email: String,
     pub role: String,
+    pub phone: Option<String>,
+    pub passport_data: Option<String>,
     pub message: String,
 }
 

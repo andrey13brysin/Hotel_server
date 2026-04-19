@@ -14,10 +14,12 @@ pub struct User {
     pub first_name: String,
     pub last_name: String,
     pub email: String,
-    #[serde(skip_serializing)]   // пароль не отправляем клиенту
+    #[serde(skip_serializing)]
     pub password: String,
     #[serde(default = "default_role")]
     pub role: String,
+    pub phone: Option<String>,
+    pub passport_data: Option<String>,
 }
 
 fn default_role() -> String {

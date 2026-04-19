@@ -15,7 +15,7 @@ impl UserModel {
     /// Получить всех пользователей
     pub async fn get_all_users(&self) -> Vec<User> {
         sqlx::query_as::<_, User>(
-            "SELECT id, first_name, last_name, email, password, role FROM users ORDER BY id",
+            "SELECT id, first_name, last_name, email, password, role, phone, passport_data FROM users ORDER BY id",
         )
         .fetch_all(&self.pool)
         .await
@@ -25,7 +25,7 @@ impl UserModel {
     /// Получить пользователя по ID
     pub async fn get_user_by_id(&self, id: i64) -> Option<User> {
         sqlx::query_as::<_, User>(
-            "SELECT id, first_name, last_name, email, password, role FROM users WHERE id = $1",
+            "SELECT id, first_name, last_name, email, password, role, phone, passport_data FROM users WHERE id = $1",
         )
         .bind(id)
         .fetch_optional(&self.pool)
@@ -36,7 +36,7 @@ impl UserModel {
     /// Получить пользователя по email
     pub async fn get_user_by_email(&self, email: &str) -> Option<User> {
         sqlx::query_as::<_, User>(
-            "SELECT id, first_name, last_name, email, password, role FROM users WHERE email = $1",
+            "SELECT id, first_name, last_name, email, password, role, phone, passport_data FROM users WHERE email = $1",
         )
         .bind(email)
         .fetch_optional(&self.pool)
@@ -59,7 +59,7 @@ impl UserModel {
         sqlx::query_as::<_, User>(
             "INSERT INTO users (first_name, last_name, email, password, role)
              VALUES ($1, $2, $3, $4, 'user')
-             RETURNING id, first_name, last_name, email, password, role",
+             RETURNING id, first_name, last_name, email, password, role, phone, passport_data",
         )
         .bind(first_name)
         .bind(last_name)
@@ -77,15 +77,19 @@ impl UserModel {
         first_name: String,
         last_name: String,
         email: String,
+        phone: Option<String>,
+        passport_data: Option<String>,
     ) -> Result<User, String> {
         sqlx::query_as::<_, User>(
-            "UPDATE users SET first_name = $1, last_name = $2, email = $3
-             WHERE id = $4
-             RETURNING id, first_name, last_name, email, password, role",
+            "UPDATE users SET first_name = $1, last_name = $2, email = $3, phone = $4, passport_data = $5
+             WHERE id = $6
+             RETURNING id, first_name, last_name, email, password, role, phone, passport_data",
         )
         .bind(first_name)
         .bind(last_name)
         .bind(email)
+        .bind(phone)
+        .bind(passport_data)
         .bind(id)
         .fetch_optional(&self.pool)
         .await

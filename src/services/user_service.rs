@@ -31,6 +31,8 @@ impl UserService {
                 last_name: user.last_name,
                 email: user.email,
                 role: user.role,
+                phone: user.phone,
+                passport_data: user.passport_data,
                 message: "Login successful".to_string(),
             })
     }
@@ -54,8 +56,10 @@ impl UserService {
         first_name: String,
         last_name: String,
         email: String,
+        phone: Option<String>,
+        passport_data: Option<String>,
     ) -> Result<User, String> {
-        self.model.update_user(id, first_name, last_name, email).await
+        self.model.update_user(id, first_name, last_name, email, phone, passport_data).await
     }
 
     pub async fn delete_user(&self, id: i64) -> Result<(), String> {

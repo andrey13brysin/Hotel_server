@@ -53,7 +53,7 @@ pub async fn update_user(
     Path(id): Path<i64>,
     Json(req): Json<UpdateUserRequest>,
 ) -> impl IntoResponse {
-    match state.user_service.update_user(id, req.first_name, req.last_name, req.email).await {
+    match state.user_service.update_user(id, req.first_name, req.last_name, req.email, req.phone, req.passport_data).await {
         Ok(user) => (StatusCode::OK, Json(user)).into_response(),
         Err(error) => (StatusCode::BAD_REQUEST, Json(ErrorResponse { error })).into_response(),
     }
