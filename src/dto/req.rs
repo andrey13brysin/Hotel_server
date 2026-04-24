@@ -22,6 +22,8 @@ pub struct UpdateUserRequest {
     pub first_name: String,
     pub last_name: String,
     pub email: String,
+    pub phone: Option<String>,
+    pub passport_data: Option<String>,
 }
 
 /// Запрос для создания бронирования
@@ -29,8 +31,8 @@ pub struct UpdateUserRequest {
 pub struct CreateBookingRequest {
     pub user_id: i64,
     pub room_id: i64,
-    pub check_in: String,  // "2026-04-15"
-    pub check_out: String, // "2026-04-20"
+    pub check_in: String,
+    pub check_out: String,
 }
 
 /// Запрос для обновления бронирования
@@ -46,8 +48,8 @@ pub struct UpdateBookingRequest {
 pub struct CreateRoomRequest {
     pub title: String,
     pub description: String,
-    pub price_per_night: u32,
-    pub capacity: u32,
+    pub price_per_night: i64,
+    pub capacity: i64,
 }
 
 /// Запрос для обновления номера
@@ -55,6 +57,6 @@ pub struct CreateRoomRequest {
 pub struct UpdateRoomRequest {
     pub title: String,
     pub description: String,
-    pub price_per_night: u32,
-    pub capacity: u32,
+    pub price_per_night: i64,
+    pub capacity: i64,
 }
