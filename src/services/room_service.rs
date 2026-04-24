@@ -1,73 +1,80 @@
-use crate::dto::Room;
+use crate::dto::{Room, CreateRoomRequest, UpdateRoomRequest};
+use sqlx::PgPool;
 
-/// Service слой для работы с комнатами
+/// Service слой для номеров — работает с PostgreSQL
 #[derive(Clone)]
-pub struct RoomService;
+pub struct RoomService {
+    pool: PgPool,
+}
 
 impl RoomService {
-    pub fn new() -> Self {
-        RoomService
+    pub fn new(pool: PgPool) -> Self {
+        RoomService { pool }
     }
 
-    /// Получить все комнаты
-    pub fn get_all_rooms(&self) -> Vec<Room> {
-        vec![
-            Room {
-                id: 1,
-                title: "Люкс".to_string(),
-                description: "Номер люкс с видом на город, джакузи и мини-баром".to_string(),
-                price_per_night: 150,
-                capacity: 2,
-            },
-            Room {
-                id: 2,
-                title: "Стандарт".to_string(),
-                description: "Удобный стандартный номер с всеми необходимыми удобствами".to_string(),
-                price_per_night: 100,
-                capacity: 2,
-            },
-            Room {
-                id: 3,
-                title: "Семейный".to_string(),
-                description: "Большой семейный номер с двумя спальнями и гостиной".to_string(),
-                price_per_night: 200,
-                capacity: 4,
-            },
-            Room {
-                id: 4,
-                title: "Эконом".to_string(),
-                description: "Компактный и доступный номер для одного или двух гостей".to_string(),
-                price_per_night: 70,
-                capacity: 2,
-            },
-            Room {
-                id: 5,
-                title: "Люкс + Люкс".to_string(),
-                description: "Двухъярусная люкс-сюита с премиум сервисом".to_string(),
-                price_per_night: 300,
-                capacity: 6,
-            },
-        ]
+    pub async fn get_all_rooms(&self) -> Vec<Room> {
+        sqlx::query_as::<_, Room>(
+            "SELECT id, title, description, price_per_night, capacity FROM rooms ORDER BY id",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .unwrap_or_default()
     }
 
-    /// Получить комнату по ID
-    pub fn get_room_by_id(&self, id: i64) -> Option<Room> {
-        self.get_all_rooms().into_iter().find(|r| r.id == id)
+    pub async fn get_room_by_id(&self, id: i64) -> Option<Room> {
+        sqlx::query_as::<_, Room>(
+            "SELECT id, title, description, price_per_night, capacity FROM rooms WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .unwrap_or(None)
     }
 
-    /// Получить комнаты по вместимости
-    pub fn get_rooms_by_capacity(&self, min_capacity: u32) -> Vec<Room> {
-        self.get_all_rooms()
-            .into_iter()
-            .filter(|r| r.capacity >= min_capacity)
-            .collect()
+    pub async fn create_room(&self, req: CreateRoomRequest) -> Result<Room, String> {
+        sqlx::query_as::<_, Room>(
+            "INSERT INTO rooms (title, description, price_per_night, capacity)
+             VALUES ($1, $2, $3, $4)
+             RETURNING id, title, description, price_per_night, capacity",
+        )
+        .bind(&req.title)
+        .bind(&req.description)
+        .bind(req.price_per_night)
+        .bind(req.capacity)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(|e| e.to_string())
     }
 
-    /// Получить комнаты по цене
-    pub fn get_rooms_by_price_range(&self, min_price: u32, max_price: u32) -> Vec<Room> {
-        self.get_all_rooms()
-            .into_iter()
-            .filter(|r| r.price_per_night >= min_price && r.price_per_night <= max_price)
-            .collect()
+    pub async fn update_room(&self, id: i64, req: UpdateRoomRequest) -> Result<Room, String> {
+        sqlx::query_as::<_, Room>(
+            "UPDATE rooms
+             SET title = $1, description = $2, price_per_night = $3, capacity = $4
+             WHERE id = $5
+             RETURNING id, title, description, price_per_night, capacity",
+        )
+        .bind(&req.title)
+        .bind(&req.description)
+        .bind(req.price_per_night)
+        .bind(req.capacity)
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "Номер не найден".to_string())
+    }
+
+    pub async fn delete_room(&self, id: i64) -> Result<(), String> {
+        let res = sqlx::query("DELETE FROM rooms WHERE id = $1")
+            .bind(id)
+            .execute(&self.pool)
+            .await
+            .map_err(|e| e.to_string())?;
+
+        if res.rows_affected() == 0 {
+            Err("Номер не найден".to_string())
+        } else {
+            Ok(())
+        }
     }
 }
